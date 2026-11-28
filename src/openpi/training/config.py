@@ -5,6 +5,7 @@ from collections.abc import Sequence
 import dataclasses
 import difflib
 import logging
+import os
 import pathlib
 from typing import Any, Literal, Protocol, TypeAlias
 
@@ -20,6 +21,7 @@ import openpi.models.tokenizer as _tokenizer
 import openpi.policies.aloha_policy as aloha_policy
 import openpi.policies.droid_policy as droid_policy
 import openpi.policies.libero_policy as libero_policy
+import openpi.policies.pandaomron_policy as pandaomron_policy
 import openpi.shared.download as _download
 import openpi.shared.normalize as _normalize
 import openpi.training.droid_rlds_dataset as droid_rlds_dataset
@@ -557,7 +559,24 @@ class TrainConfig:
 
 
 # Use `get_config` if you need to get a config by name in your code.
+_PANDAOMRON_MODEL = pi0_config.Pi0Config(
+    pi05=True, paligemma_variant="gemma_2b_lora", action_expert_variant="gemma_300m_lora"
+)
+
 _CONFIGS = [
+    TrainConfig(
+        name="pi05_pandaomron",
+        model=_PANDAOMRON_MODEL,
+        data=SimpleDataConfig(
+            repo_id=os.environ.get("PANDAOMRON_DATASET_ID", "hkb/pandaomron"),
+            base_config=DataConfig(prompt_from_task=True, action_sequence_keys=("action",)),
+            data_transforms=pandaomron_policy.transform_group,
+        ),
+        weight_loader=weight_loaders.CheckpointWeightLoader("gs://openpi-assets/checkpoints/pi05_base/params"),
+        freeze_filter=_PANDAOMRON_MODEL.get_freeze_filter(),
+        ema_decay=None,
+        batch_size=8,
+    ),
     #
     # Inference Aloha configs.
     #
