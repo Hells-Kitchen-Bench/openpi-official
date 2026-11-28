@@ -559,21 +559,16 @@ class TrainConfig:
 
 
 # Use `get_config` if you need to get a config by name in your code.
-_PANDAOMRON_MODEL = pi0_config.Pi0Config(
-    pi05=True, paligemma_variant="gemma_2b_lora", action_expert_variant="gemma_300m_lora"
-)
-
 _CONFIGS = [
     TrainConfig(
         name="pi05_pandaomron",
-        model=_PANDAOMRON_MODEL,
+        model=pi0_config.Pi0Config(pi05=True),
         data=SimpleDataConfig(
             repo_id=os.environ.get("PANDAOMRON_DATASET_ID", "hkb/pandaomron"),
             base_config=DataConfig(prompt_from_task=True, action_sequence_keys=("action",)),
             data_transforms=pandaomron_policy.transform_group,
         ),
         weight_loader=weight_loaders.CheckpointWeightLoader("gs://openpi-assets/checkpoints/pi05_base/params"),
-        freeze_filter=_PANDAOMRON_MODEL.get_freeze_filter(),
         ema_decay=None,
         batch_size=8,
     ),
