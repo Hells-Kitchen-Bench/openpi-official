@@ -79,3 +79,43 @@ def transform_group(_model_config) -> transforms.Group:
         The transforms used for normalization, training, and inference.
     """
     return transforms.Group(inputs=[inputs], outputs=[outputs])
+
+
+def _robocasa_inputs(data: dict) -> dict:
+    """Put the end effector before the base as in RoboCasa365 Human300.
+
+    Returns:
+        Camera inputs, prompt, reordered state, and optional training actions.
+    """
+    packed = inputs(data)
+    state = packed["state"]
+    packed["state"] = np.concatenate((state[7:14], state[:7], state[14:]))
+    if "actions" in packed:
+        action = packed["actions"]
+        packed["actions"] = np.concatenate((action[..., 5:], action[..., :5]), axis=-1)
+    return packed
+
+
+def _robocasa_outputs(data: dict) -> dict:
+    """Restore HKB action order after RoboCasa predictions are unnormalized.
+
+    Returns:
+        The base, mode, arm, and gripper commands in HKB dataset order.
+    """
+    action = outputs(data)["actions"]
+    return {"actions": np.concatenate((action[..., 7:], action[..., :7]), axis=-1)}
+
+
+def robocasa_transform_group(model_config) -> transforms.Group:
+    """Pack HKB frames using the layout of the RoboCasa365 checkpoint.
+
+    Args:
+        model_config: Model configuration supplying the padded vector width.
+
+    Returns:
+        Input and output transforms shared by normalization, training, and serving.
+    """
+    return transforms.Group(
+        inputs=[_robocasa_inputs, transforms.PadStatesAndActions(model_config.action_dim)],
+        outputs=[_robocasa_outputs],
+    )

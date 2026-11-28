@@ -558,20 +558,53 @@ class TrainConfig:
             raise ValueError("Cannot resume and overwrite at the same time.")
 
 
+@dataclasses.dataclass(frozen=True)
+class RoboCasaPandaOmronDataConfig(SimpleDataConfig):
+    """Use the mean and standard deviation normalization used by RoboCasa365."""
+
+    @override
+    def create(self, assets_dirs: pathlib.Path, model_config: _model.BaseModelConfig) -> DataConfig:
+        """Build the data pipeline using HKB statistics in RoboCasa model order.
+
+        Args:
+            assets_dirs: Directory containing normalization statistics.
+            model_config: Model settings for the selected training run.
+
+        Returns:
+            The data configuration for full fine-tuning and inference.
+        """
+        return dataclasses.replace(super().create(assets_dirs, model_config), use_quantile_norm=False)
+
+
+_PANDAOMRON = TrainConfig(
+    name="pi05_pandaomron",
+    policy_metadata={"hkb_interface": "pandaomron_lerobot"},
+    model=pi0_config.Pi0Config(pi05=True),
+    data=SimpleDataConfig(
+        repo_id=os.environ.get("PANDAOMRON_DATASET_ID", "hkb/pandaomron"),
+        base_config=DataConfig(prompt_from_task=True, action_sequence_keys=("action",)),
+        data_transforms=pandaomron_policy.transform_group,
+    ),
+    weight_loader=weight_loaders.CheckpointWeightLoader("gs://openpi-assets/checkpoints/pi05_base/params"),
+    ema_decay=None,
+    batch_size=8,
+)
+_ROBOCASA_STEP = pathlib.Path(os.environ.get(
+    "HKB_PI05_CHECKPOINT",
+    pathlib.Path(os.environ.get("HKB", ".")) / "models/robocasa365/pi05_pretrain_human300/multitask_learning/75000",
+))
 # Use `get_config` if you need to get a config by name in your code.
 _CONFIGS = [
-    TrainConfig(
-        name="pi05_pandaomron",
-        policy_metadata={"hkb_interface": "pandaomron_lerobot"},
-        model=pi0_config.Pi0Config(pi05=True),
-        data=SimpleDataConfig(
-            repo_id=os.environ.get("PANDAOMRON_DATASET_ID", "hkb/pandaomron"),
-            base_config=DataConfig(prompt_from_task=True, action_sequence_keys=("action",)),
-            data_transforms=pandaomron_policy.transform_group,
+    _PANDAOMRON,
+    dataclasses.replace(
+        _PANDAOMRON,
+        name="pi05_pandaomron_robocasa",
+        data=RoboCasaPandaOmronDataConfig(
+            repo_id=_PANDAOMRON.data.repo_id,
+            base_config=_PANDAOMRON.data.base_config,
+            data_transforms=pandaomron_policy.robocasa_transform_group,
         ),
-        weight_loader=weight_loaders.CheckpointWeightLoader("gs://openpi-assets/checkpoints/pi05_base/params"),
-        ema_decay=None,
-        batch_size=8,
+        weight_loader=weight_loaders.CheckpointWeightLoader(str(_ROBOCASA_STEP / "params")),
     ),
     #
     # Inference Aloha configs.
