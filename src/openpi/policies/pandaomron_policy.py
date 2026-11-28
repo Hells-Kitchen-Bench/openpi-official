@@ -4,9 +4,6 @@ import numpy as np
 
 from openpi import transforms
 
-# The dataset stores base, mode, arm, gripper. The policy predicts arm, gripper, base, mode.
-_ACTION_ORDER = (5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4)
-_DATASET_ORDER = np.argsort(_ACTION_ORDER)
 _CAMERAS = {
     "base_0_rgb": "robot0_agentview_left",
     "left_wrist_0_rgb": "robot0_eye_in_hand",
@@ -56,12 +53,12 @@ def inputs(data: dict) -> dict:
         action = np.asarray(data["action"], dtype=np.float32)
         if action.shape[-1] != 12:
             raise ValueError(f"Expected 12 PandaOmron action values, got {action.shape}")
-        result["actions"] = action[..., _ACTION_ORDER]
+        result["actions"] = action
     return result
 
 
 def outputs(data: dict) -> dict:
-    """Restore the dataset's controller order and discard model padding.
+    """Discard model padding and keep the dataset action order.
 
     Args:
         data: Predictions after action unnormalization.
@@ -69,7 +66,7 @@ def outputs(data: dict) -> dict:
     Returns:
         A twelve-dimensional action chunk in PandaOmron dataset order.
     """
-    return {"actions": np.asarray(data["actions"])[..., _DATASET_ORDER]}
+    return {"actions": np.asarray(data["actions"])[..., :12]}
 
 
 def transform_group(_model_config) -> transforms.Group:

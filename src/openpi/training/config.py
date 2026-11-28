@@ -562,6 +562,7 @@ class TrainConfig:
 _CONFIGS = [
     TrainConfig(
         name="pi05_pandaomron",
+        policy_metadata={"hkb_interface": "pandaomron_lerobot"},
         model=pi0_config.Pi0Config(pi05=True),
         data=SimpleDataConfig(
             repo_id=os.environ.get("PANDAOMRON_DATASET_ID", "hkb/pandaomron"),

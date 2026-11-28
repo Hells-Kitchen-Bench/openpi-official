@@ -25,6 +25,6 @@ def test_frame_with_action_chunk():
         assert packed["image_mask"][slot]
     assert packed["prompt"] == frame["prompt"]
     np.testing.assert_array_equal(packed["state"], state)
-    np.testing.assert_array_equal(packed["actions"][0], [5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4])
+    np.testing.assert_array_equal(packed["actions"], actions)
     padded = np.pad(packed["actions"], ((0, 0), (0, 20)))
     np.testing.assert_array_equal(policy.outputs({"actions": padded})["actions"], actions)
